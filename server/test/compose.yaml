@@ -1,0 +1,47 @@
+# Added to the quickstart's compose file by scripts/test.sh: a second app database on the same
+# Postgres with a server of its own, which keeps its backups on S3 and may import from `old-database`.
+services:
+  postgres:
+    networks:
+      default:
+        aliases: [old-database]
+    volumes:
+      - ./server/test/databases.sql:/docker-entrypoint-initdb.d/tests.sql:ro
+      - ./server/test/planted.sql:/fixtures/planted.sql:ro
+
+  s3:
+    image: ghcr.io/versity/versitygw@sha256:8319a530d08d537426e2f855bae5280709795dc73a3f0c347973ef915d6343c5
+    environment:
+      ROOT_ACCESS_KEY: test-access
+      ROOT_SECRET_KEY: ${ADMIN_KEY}
+    entrypoint: ["sh", "-c", "mkdir -p /data/backups && exec versitygw --port :7070 --quiet posix /data"]
+    tmpfs: [/data]
+
+  shop-server:
+    image: pgorchard:local
+    environment:
+      DATABASES_OWNER_URL: postgres://shop_owner:${APP_DB_PASSWORD}@postgres:5432/shop
+      DATABASES_MANAGER_URL: postgres://shop_manager:${MANAGER_DB_PASSWORD}@postgres:5432/shop_manager
+      DATABASES_LOADER_URL: postgres://shop_loader:${LOADER_DB_PASSWORD}@postgres:5432/shop
+      DATABASES_PLAINTEXT_HOSTS: postgres
+      DATABASES_ADMIN_KEY: ${ADMIN_KEY}
+      DATABASES_IMPORT_PRIVATE_HOSTS: old-database:5432
+      DATABASES_BACKUP_STORE: s3
+      DATABASES_S3_BUCKET: backups
+      DATABASES_S3_ENDPOINT: http://s3:7070
+      DATABASES_S3_ACCESS_KEY_ID: test-access
+      DATABASES_S3_SECRET_ACCESS_KEY: ${ADMIN_KEY}
+    ports:
+      - "127.0.0.1:${SHOP_SERVER_PORT:-3928}:3920"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      s3:
+        condition: service_started
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

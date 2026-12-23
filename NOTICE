@@ -1,0 +1,8 @@
+pgorchard
+Copyright 2026 The pgorchard authors
+
+The container image holds the packages listed in bun.lock, each under its own
+license, in node_modules. Two of them ship without a license file, so theirs
+are in licenses/: pg-types and pgpass, both under the MIT License. It also
+holds pg_dump, pg_restore and psql, as Alpine Linux packages them, under the
+PostgreSQL License, in licenses/postgresql.LICENSE.

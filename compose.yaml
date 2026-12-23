@@ -1,0 +1,52 @@
+# The quickstart: the server and a Postgres with a small app database.
+# Run `sh scripts/setup.sh` once first; it writes the .env read here.
+name: pgorchard
+
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run sh scripts/setup.sh first}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run sh scripts/setup.sh first}
+      MANAGER_DB_PASSWORD: ${MANAGER_DB_PASSWORD:?run sh scripts/setup.sh first}
+      LOADER_DB_PASSWORD: ${LOADER_DB_PASSWORD:?run sh scripts/setup.sh first}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-3921}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./examples/quickstart/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # Over TCP: the image's first start answers on its socket before the database is ready to use.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  server:
+    image: pgorchard:local
+    build: .
+    environment:
+      DATABASES_OWNER_URL: postgres://app_owner:${APP_DB_PASSWORD}@postgres:5432/app
+      DATABASES_MANAGER_URL: postgres://pgorchard:${MANAGER_DB_PASSWORD}@postgres:5432/pgorchard
+      DATABASES_LOADER_URL: postgres://pgorchard_loader:${LOADER_DB_PASSWORD}@postgres:5432/app
+      DATABASES_PLAINTEXT_HOSTS: postgres
+      DATABASES_ADMIN_KEY: ${ADMIN_KEY:?run sh scripts/setup.sh first}
+      DATABASES_READ_KEY: ${READ_KEY:?run sh scripts/setup.sh first}
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-3920}:3920"
+    volumes:
+      - backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 40s
+    mem_limit: 1g
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  postgres-data:
+  backups:
