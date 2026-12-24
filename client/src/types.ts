@@ -59,6 +59,8 @@ export interface PromoteInput {
   readonly confirm?: string;
   /** What `main` holds and the branch does not, such as later writes, will not be in the new `main`. */
   readonly accept_lost_writes?: boolean;
+  /** Schemas of `main` that the branch does not have, or that copies leave out. Each must be named. */
+  readonly accept_lost_schemas?: readonly string[];
 }
 
 export interface OperationError {

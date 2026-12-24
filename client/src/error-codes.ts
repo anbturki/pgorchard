@@ -32,6 +32,7 @@ export const ERROR_CODES = [
   "database_in_use",
   "copy_failed",
   "untrusted_objects",
+  "excluded_schema_needed",
   "owner_reaches_server",
   "interrupted",
   "operation_not_found",

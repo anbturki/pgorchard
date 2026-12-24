@@ -64,6 +64,7 @@ A branch has `id`, `name`, `origin`, `state`, `database`, `parent`, `fork_versio
 **Promote** takes `{"confirm": "<branch>", "accept_lost_writes": true}`. The branch's database gets the name of the main one, so your app needs no new address. The old one stays as the branch `main-before-<date>`.
 
 - **Later writes are left behind.** The new `main` has the rows of the branch and no others. What was written to `main` after the branch or its backup was made is missing, and so is everything when the branch was made without rows or imported. It stays in `main-before-<date>`. Without `accept_lost_writes`, the call is refused with `confirmation_required` and says so.
+- **Schemas can be missing.** A schema of `main` that the branch does not have, or that [copies leave out](configuration.md#branches-and-copies), is not in the new `main`, and whatever uses it stops working. The call is refused with `confirmation_required`, names them, and goes on once all of them are in `accept_lost_schemas`, such as `["auth", "search"]`. They stay in `main-before-<date>`.
 - **Every connection to both is closed.** A transaction still open is undone. Your app must connect again.
 
 Who may connect is carried over, and so are the database's settings, except those only a superuser may set: the server's log names them.
@@ -90,7 +91,7 @@ The trial of a proposal runs on an empty copy of the branch's schema and is undo
 | `checksum` | SHA-256 of `sql`. Send it back to apply exactly this text. |
 | `changes` | What was `added`, `removed` or `changed`, each with its definition `before` and `after` |
 | `warnings` | Why it asks for confirmation: each a `code`, a `detail` and the number of the `statement` |
-| `check_error` | Why the trial failed, or `null` |
+| `check_error` | Why the trial failed or could not be made, or `null` |
 | `base_version` | The branch's version it was made for. After another migration, or any other change of the branch's schema since the review or while the script runs, `apply` fails with `proposal_outdated`. The database's own settings are not part of its schema. |
 | `state` | `open`, `applied` or `discarded` |
 
@@ -194,7 +195,7 @@ Every refusal is `application/problem+json` with a stable `code`, a `detail` in 
 | 408 | `request_timeout` |
 | 409 | `branch_exists`, `branch_not_ready`, `branch_busy`, `branch_is_main`, `branch_has_children`, `branch_has_no_parent`, `nothing_to_merge`, `proposal_not_open`, `proposal_outdated`, `checksum_mismatch`, `confirmation_required`, `table_has_no_key`, `backup_not_ready`, `backup_damaged`, `database_in_use` |
 | 413 | `request_too_large` |
-| 422 | `statement_failed`, `statement_not_allowed`, `schema_change_not_allowed`, `import_address_refused`, `copy_failed`, `untrusted_objects` |
+| 422 | `statement_failed`, `statement_not_allowed`, `schema_change_not_allowed`, `import_address_refused`, `copy_failed`, `untrusted_objects`, `excluded_schema_needed`, `owner_reaches_server` |
 | 429 | `too_many_requests`, `too_many_operations` |
 | 500 | `internal` |
 | 503 | `unavailable`, `interrupted` |

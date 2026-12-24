@@ -4,7 +4,7 @@ pgorchard is a server you run next to your own Postgres. It gives you database b
 
 Part of Duraton, a family of open source backend modules. It works on its own.
 
-**Status: alpha.** Anything may change between versions.
+**Status: alpha.** Anything may change between versions. If you run 0.1.0-alpha.1, with `DATABASES_EXCLUDE_SCHEMAS` set, read [what changed](#coming-from-010-alpha1): it could lose those schemas, or make a backup that cannot be restored.
 
 The project is provided as is. There is no promised support, response time or roadmap.
 
@@ -131,10 +131,18 @@ The call answers before the backup is made. Look at `GET /v1/backups` from your 
 - **Let only the owner create objects** in the database. In a copy everything belongs to the owner, so code another login wrote would run as the owner. pgorchard refuses such a copy, unless you [trust that login](docs/configuration.md#branches-and-copies). Writing to a table through pgorchard runs its triggers as the owner too.
 - **Import only databases you trust.** While it is loaded, code in a dump runs as the loader, which owns nothing else. Afterwards its functions, defaults and triggers are part of the branch, and run as whoever uses it: as the owner, when you write to it through pgorchard or copy it. The code can also change the loader's own password or settings. The next import or restore then fails, and you give the login a new password and take its settings away. An import can reach only public addresses, unless you [allow a private one](docs/configuration.md#imports).
 
+## Coming from 0.1.0-alpha.1
+
+**If you set `DATABASES_EXCLUDE_SCHEMAS`, update the server.** Without that setting, neither problem below concerns you.
+
+- **`promote` put a database live without the schemas you left out.** It now refuses, and names them, until you list them in `accept_lost_schemas`. What an earlier `promote` left behind is still in the branch `main-before-<date>`, unless you deleted it.
+- **A backup could say `succeeded` and not be restorable, or miss rows**, when something in it needed a schema you left out, such as a trigger, or when a partition was in one. Such a backup, branch or export is now refused with `excluded_schema_needed`. Make new backups: one that misses rows restores without an error. A branch made with alpha.1 can miss them too.
+- **`promote` also asks without that setting**, when `main` has a schema the branch does not have, as with many imported branches. A script that promotes one must send `accept_lost_schemas`.
+
 ## Limits
 
 - **A branch is a whole copy.** It takes the time and the disk space of the database it is made from, on the same server. For a large database, use `"data": false`.
-- **A copy is made by `pg_dump` as the owner.** The owner must be able to read everything in it. In the copy, all objects belong to the owner. Schemas it may not read, or that another role must own, can be left out with [`DATABASES_EXCLUDE_SCHEMAS`](docs/configuration.md#branches-and-copies).
+- **A copy is made by `pg_dump` as the owner.** The owner must be able to read everything in it. In the copy, all objects belong to the owner. Schemas it may not read, or that another role must own, can be left out with [`DATABASES_EXCLUDE_SCHEMAS`](docs/configuration.md#branches-and-copies), as long as nothing else needs them. They are then missing in every branch and backup, and `promote` goes on without them only when you name each one.
 - **An extension must be one the owner may create**, which PostgreSQL calls trusted. A database that uses another, such as PostGIS, cannot be copied by a login that is not a superuser. Most providers allow more.
 - **A migration runs in one transaction.** `create index concurrently`, `vacuum` and other statements that refuse one cannot run.
 - **The trial runs on empty tables.** It does not show how long a migration takes, or that existing rows break a new constraint. Then the migration fails, and changes nothing.
@@ -142,7 +150,7 @@ The call answers before the backup is made. Look at `GET /v1/backups` from your 
 - **Merging does not resolve conflicts.** The branch's migrations run on the parent as they were written, or fail there.
 - **`promote` leaves later writes behind.** Everything written to `main` after the branch or the backup was made is missing in the new `main`, and all rows are when the branch was made with `"data": false` or imported. They stay in `main-before-<date>`, and pgorchard does not merge it. To lose nothing, stop your app, make the copy, and promote it before you start the app again.
 - **`promote` closes every connection** to both databases. A transaction that was still open is undone, and your app gets an error and must connect again.
-- **Not everything is copied.** Publications, subscriptions, settings of one role in one database, and database settings that only a superuser may set are not copied.
+- **Not everything is copied.** Publications, subscriptions, replication slots, settings of one role in one database, and database settings that only a superuser may set are not copied.
 - **There is no point-in-time recovery.** You can go back to a backup, not to a moment between two.
 - **Run one server for one database.** A second one can take over when the first is gone, but a running copy does not survive a restart of the server: it is shown as `interrupted`.
 - **There is no web interface, and no connection pooler.**

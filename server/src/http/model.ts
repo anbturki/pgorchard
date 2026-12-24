@@ -43,6 +43,7 @@ export const branchInput = z.strictObject({
 export const promotion = z.strictObject({
   confirm: z.string().optional(),
   accept_lost_writes: z.boolean().optional(),
+  accept_lost_schemas: z.array(postgresName).optional(),
 });
 
 export const migrationInput = z.strictObject({ name: migrationName, sql });

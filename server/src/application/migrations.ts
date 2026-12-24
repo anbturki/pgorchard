@@ -29,7 +29,7 @@ import {
   shownProposal,
 } from "../adapters/store-rows";
 import { SQL_LIMITS } from "../constants";
-import { AppError, found } from "../errors";
+import { AppError, type ErrorCode, found } from "../errors";
 import { heldBranch, parentOf, readyBranch } from "./branches";
 import { requireAgreement } from "./confirmation";
 import type { ManagedDatabases } from "./managed-databases";
@@ -157,6 +157,12 @@ function mergedScript(migrations: readonly Migration[]): string {
   });
 }
 
+/** A migration can still be proposed then, such as the one that takes the cause away. */
+const NOT_COPIED: ReadonlySet<ErrorCode> = new Set([
+  "copy_failed",
+  "excluded_schema_needed",
+]);
+
 function createTrials(deps: MigrationsDeps) {
   const { databases, sessions, statementTimeoutMs } = deps;
   const readOnly = {
@@ -199,9 +205,9 @@ function createTrials(deps: MigrationsDeps) {
         onScratch(scratch, statements),
       );
     } catch (error) {
-      if (!(error instanceof AppError) || error.code !== "copy_failed") {
-        throw error;
-      }
+      const isUncopied =
+        error instanceof AppError && NOT_COPIED.has(error.code);
+      if (!isUncopied) throw error;
       return {
         changes: [],
         error: `The schema could not be copied to try it out. ${error.message}`,

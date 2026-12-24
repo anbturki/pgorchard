@@ -5,7 +5,8 @@ import type {
   SchemaDifference,
 } from "../../../client/src/types";
 import { readSchema } from "../adapters/catalogue";
-import type { OwnerSessions } from "../adapters/owner-sessions";
+import { schemaNames } from "../adapters/left-out-schemas";
+import type { OwnerSession, OwnerSessions } from "../adapters/owner-sessions";
 import type { ServerDatabases } from "../adapters/server-databases";
 import { type Store, swapRows } from "../adapters/store";
 import type { StoredBranch } from "../adapters/store-rows";
@@ -66,7 +67,10 @@ const asideName = (now: Date): string =>
 export function createBranches(deps: BranchesDeps) {
   const { store, server, databases, sessions, operations, newId } = deps;
 
-  const schemaOf = (database: string) =>
+  const reading = <T>(
+    database: string,
+    read: (session: OwnerSession) => Promise<T>,
+  ) =>
     sessions.transaction(
       database,
       {
@@ -74,8 +78,28 @@ export function createBranches(deps: BranchesDeps) {
         isReadOnly: true,
         statementTimeoutMs: deps.statementTimeoutMs,
       },
-      readSchema,
+      read,
     );
+
+  /** What `main` has in a schema left out of copies is not in the branch, even when the branch has a schema of that name. */
+  async function refuseLostSchemas(
+    main: StoredBranch,
+    branch: StoredBranch,
+    accepted: readonly string[],
+  ): Promise<void> {
+    const [current, coming] = await Promise.all([
+      reading(main.database, schemaNames),
+      reading(branch.database, schemaNames),
+    ]);
+    const lost = current.filter(
+      (name) => !coming.includes(name) || deps.excludedSchemas.includes(name),
+    );
+    if (lost.every((name) => accepted.includes(name))) return;
+    throw new AppError("confirmation_required", {
+      param: "accept_lost_schemas",
+      detail: `The new \`${MAIN_BRANCH}\` will not have what \`${MAIN_BRANCH}\` has now in these schemas: ${lost.join(", ")}. Whatever uses them stops working. They stay behind in the branch \`${MAIN_BRANCH}-before-<date>\`. Send \`accept_lost_schemas: ${JSON.stringify(lost)}\` to go on without them.`,
+    });
+  }
 
   async function create(input: BranchInput): Promise<Operation> {
     const parent = await readyBranch(store, input.parent ?? MAIN_BRANCH);
@@ -138,14 +162,10 @@ export function createBranches(deps: BranchesDeps) {
   async function promote(name: string, input: PromoteInput) {
     const branch = await readyBranch(store, name);
     if (branch.origin === "main") throw new AppError("branch_is_main");
-    const missing =
-      deps.excludedSchemas.length === 0
-        ? ""
-        : `. The new \`${MAIN_BRANCH}\` has none of the schemas left out of copies: ${deps.excludedSchemas.join(", ")}`;
     requireConfirmation(
       input.confirm ?? null,
       name,
-      `puts this branch, with the rows it has now, in the place of \`${MAIN_BRANCH}\`. ${ENDS_SESSIONS}${missing}`,
+      `puts this branch, with the rows it has now, in the place of \`${MAIN_BRANCH}\`. ${ENDS_SESSIONS}`,
     );
     if (input.accept_lost_writes !== true) {
       throw new AppError("confirmation_required", {
@@ -154,6 +174,8 @@ export function createBranches(deps: BranchesDeps) {
       });
     }
     const main = await readyBranch(store, MAIN_BRANCH);
+    const acceptedSchemas = input.accept_lost_schemas ?? [];
+    await refuseLostSchemas(main, branch, acceptedSchemas);
     return operations.start(
       {
         ...NO_SUBJECT,
@@ -166,6 +188,7 @@ export function createBranches(deps: BranchesDeps) {
         const now = await heldBranch(store, branch);
         const aside = databases.newName();
         await server.copyAccess(main.database, now.database);
+        await refuseLostSchemas(main, now, acceptedSchemas);
         await stillHeld();
         await server.swap(
           { main: main.database, database: now.database, aside },
@@ -195,8 +218,8 @@ export function createBranches(deps: BranchesDeps) {
       const branch = await readyBranch(store, name);
       const parent = await parentOf(store, branch);
       const [before, after] = await Promise.all([
-        schemaOf(parent.database),
-        schemaOf(branch.database),
+        reading(parent.database, readSchema),
+        reading(branch.database, readSchema),
       ]);
       return differencesOf(before, after, byName);
     },

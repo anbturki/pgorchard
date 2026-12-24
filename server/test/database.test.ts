@@ -497,3 +497,61 @@ test("what another login made is not copied, since its code would run as the own
   );
   expect(history).toEqual({ writes: false });
 });
+
+test("a schema left out of copies is neither lost by promote nor missing from a backup without a word", async () => {
+  const asAdmin = (database: string, sql: string) =>
+    direct("postgres", database, sql);
+  await asAdmin(
+    "shop",
+    `create schema search authorization guest; grant usage on schema search to shop_owner;
+     set role guest; create table search.words as select 'lamp' as word;
+     create function search.touch() returns trigger language plpgsql as 'begin return new; end'`,
+  );
+  await done(shop, shop.branches.create({ name: "no-search" }));
+  const branch = shop.branch("no-search");
+  const agreed = { confirm: "no-search", accept_lost_writes: true };
+  const refusal = await branch.promote(agreed).catch(String);
+  expect(refusal).toContain('accept_lost_schemas: ["search"]');
+  expect(
+    await codeOf(branch.promote({ ...agreed, accept_lost_schemas: ["other"] })),
+  ).toBe("confirmation_required");
+
+  await asAdmin(
+    "shop",
+    "create trigger touch before insert on products for each row execute function search.touch()",
+  );
+  const needed = "excluded_schema_needed";
+  const main = shop.branch("main");
+  expect(await codeOf(done(shop, shop.backups.create("main")))).toBe(needed);
+  expect(
+    await codeOf(done(shop, shop.branches.create({ name: "broken" }))),
+  ).toBe(needed);
+  const { id, checksum, check_error } = await main.propose({
+    name: "without the trigger",
+    sql: "drop trigger touch on products",
+  });
+  expect(check_error).toContain("search.touch()");
+  await done(shop, shop.proposals.apply(id, { checksum, confirm: true }));
+  await done(shop, shop.backups.create("main"));
+
+  await asAdmin(
+    "shop",
+    `create table sales (id int) partition by list (id); alter table sales owner to shop_owner;
+     create table search.sales_1 partition of sales for values in (1); insert into sales values (1)`,
+  );
+  expect(await codeOf(done(shop, shop.backups.create("main")))).toBe(needed);
+
+  await done(
+    shop,
+    branch.promote({ ...agreed, accept_lost_schemas: ["search"] }),
+  );
+  const { data } = await shop.branches.list();
+  const kept = await Promise.all(
+    data
+      .filter(({ origin }) => origin === "replaced")
+      .map(({ database }) =>
+        asAdmin(database, "select to_regclass('search.words') as words"),
+      ),
+  );
+  expect(kept.flat()).toContainEqual({ words: "search.words" });
+});

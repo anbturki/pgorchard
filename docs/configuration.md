@@ -29,7 +29,7 @@ Connect to Postgres itself, not to a pooler: pgorchard sets options on each conn
 
 | Variable | Default | |
 |---|---|---|
-| `DATABASES_EXCLUDE_SCHEMAS` | none | Schemas left out of branches, backups and exports, separated by commas |
+| `DATABASES_EXCLUDE_SCHEMAS` | none | Schemas left out of branches, backups and exports, separated by commas. When something in another schema needs one of them, such as a trigger whose function is there, the copy is refused with `excluded_schema_needed`: it could not be restored. So is one in which a kept table would miss the rows of a partition left out; a copy without rows is made, and lacks that partition. Not found by this check: a function that names such a schema only in its text, and is called while a copy is loaded, by a check constraint, an index or a materialized view. Try a restore. |
 | `DATABASES_TRUSTED_ROLES` | none | Other logins, separated by commas, whose tables, types and functions may be copied. Their code then runs as the owner, as if the owner had written it. |
 | `DATABASES_MAX_OPERATIONS` | `4` | Copies, migrations, backups and restores at the same moment |
 | `DATABASES_COPY_TIMEOUT_MS` | `21600000` | Six hours. After it an operation is ended. |

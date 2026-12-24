@@ -136,6 +136,10 @@ const REFUSALS: Readonly<Record<ErrorCode, Refusal>> = {
     status: 422,
     detail: "Another login owns something in this database.",
   },
+  excluded_schema_needed: {
+    status: 422,
+    detail: "Something in this database needs a schema left out of copies.",
+  },
   owner_reaches_server: {
     status: 422,
     detail: "The owner of this database can reach outside it.",

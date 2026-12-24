@@ -40,4 +40,6 @@ try {
 | `import(input)` | Copies another server's database into a new branch |
 | `operations` | `get`, `list`, and `wait(operation)`, which rejects when it failed |
 
+**Update a server at 0.1.0-alpha.1 that sets `DATABASES_EXCLUDE_SCHEMAS`.** Its `promote` could put a database live without the schemas you left out, and a backup could say `succeeded` and not be restorable. [What changed](https://github.com/anbturki/pgorchard#coming-from-010-alpha1).
+
 The [HTTP API](https://github.com/anbturki/pgorchard/blob/main/docs/http-api.md) describes each call. Keep the key on your servers.

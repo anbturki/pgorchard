@@ -8,6 +8,7 @@ import {
   restoreDump,
   startDump,
 } from "../adapters/dump-tools";
+import { refuseMissingSchemas } from "../adapters/left-out-schemas";
 import {
   openToLoader,
   refuseForeignHistory,
@@ -136,6 +137,11 @@ export function createManagedDatabases(deps: ManagedDatabasesDeps) {
         async (session) => {
           await refuseForeignObjects(session);
           await refuseForeignDefaults(session);
+          await refuseMissingSchemas(
+            session,
+            excludedSchemas,
+            !options.schemaOnly,
+          );
           const [row] = await session.rows(
             "select pg_export_snapshot() as snapshot",
           );
