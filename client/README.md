@@ -1,6 +1,14 @@
 # pgorchard
 
-The TypeScript client for [pgorchard](https://github.com/anbturki/pgorchard), a server you run next to your own Postgres for branches, reviewed migrations, backups, and SQL over HTTP. It runs on Node 22.12 or later and on Bun.
+The setup command and the TypeScript client for [pgorchard](https://github.com/anbturki/pgorchard), a server you run next to your own Postgres for branches, reviewed migrations, backups, and SQL over HTTP. It runs on Node 22.12 or later and on Bun.
+
+Install the server with Docker, with a Postgres to try it on. It asks for what it needs, and ends with the address and where the keys are:
+
+```sh
+npx pgorchard@next setup
+```
+
+`npx pgorchard@next start`, `npx pgorchard@next stop` and `npx pgorchard@next uninstall` take the folder it made. For a Postgres you have, see [the README](https://github.com/anbturki/pgorchard#use-it-with-your-own-postgres). Then, in your program's folder:
 
 ```sh
 npm install pgorchard@next
