@@ -31,4 +31,9 @@ fi
 set -a
 . "$env_file"
 set +a
+# An install runs the published image of its version. CI has the one built here stand in for it.
+if [ -n "${CI:-}" ]; then
+  version="$(node -p 'require("./client/package.json").version')"
+  docker tag pgorchard:local "ghcr.io/anbturki/pgorchard:$version"
+fi
 bun test server/test

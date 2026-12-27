@@ -21,21 +21,21 @@ The project is provided as is. There is no promised support, response time or ro
 
 ## Quickstart
 
-You need Docker, and `curl` to make the calls. It starts a Postgres with a small app database in it, called `app`.
+You need Docker Engine 28 or later with Compose, Node.js 22.12 or later for the command, and `curl` to make the calls. It starts a Postgres with a small app database in it, called `app`. For a Postgres you have, see [below](#use-it-with-your-own-postgres).
 
-1. Get the code, make the local secrets, and start both.
+1. Install both. It asks for a folder and a port, and Enter takes the default of each. Then it downloads the images, starts them, waits until both are healthy, and shows the address and where the keys are.
 
    ```sh
-   git clone https://github.com/anbturki/pgorchard.git && cd pgorchard
-   sh scripts/setup.sh
-   docker compose up -d --build --wait
+   npx pgorchard@next setup
    ```
+
+   It writes nothing until the last answer, and never into a folder that has files. The keys it makes are in `.env` in that folder, which only you can read and git ignores. With `--yes` it asks nothing and takes the defaults. `npx pgorchard@next setup --help` lists the flags.
 
 2. Make a branch. Long work answers at once with an operation; ask for it until its `state` is `succeeded`.
 
    ```sh
-   . ./.env
-   api() { curl -s "http://127.0.0.1:3920/v1/$2" -X "$1" -H "authorization: Bearer $ADMIN_KEY" ${3:+-d "$3"}; echo; }
+   . ./pgorchard/.env
+   api() { curl -s "http://127.0.0.1:$SERVER_PORT/v1/$2" -X "$1" -H "authorization: Bearer $ADMIN_KEY" ${3:+-d "$3"}; echo; }
 
    api POST branches '{"name":"add-phones"}'
    api GET operations
@@ -65,7 +65,7 @@ You need Docker, and `curl` to make the calls. It starts a Postgres with a small
    api POST branches/main/sql '{"sql":"delete from customers","write":true}'
    ```
 
-`docker compose down --volumes` removes everything the quickstart made.
+`npx pgorchard@next stop pgorchard` stops both and keeps the data; `npx pgorchard@next start pgorchard` starts them again, and takes a change in `.env`. `npx pgorchard@next uninstall pgorchard` removes everything it made, with the database and its backups. It asks first; `--yes` does not.
 
 ## Use it with your own Postgres
 
@@ -180,6 +180,15 @@ bun run test         # starts and removes its own containers; uses ports 3926 to
 bun run build        # builds the client into client/dist
 bun run migrations   # writes the SQL for a change in server/schema/tables.ts
 ```
+
+To run it from this folder, built from the source. The script writes the keys to `.env`:
+
+```sh
+sh scripts/setup.sh
+docker compose up -d --build --wait
+```
+
+`docker compose down --volumes` removes that again.
 
 ## License
 

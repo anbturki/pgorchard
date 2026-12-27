@@ -1,7 +1,7 @@
 {
   "sideEffects": false,
   "name": "pgorchard",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "type": "module",
   "license": "Apache-2.0",
   "description": "Client for the pgorchard server: branches, reviewed migrations, backups, and an SQL and table API for your own Postgres",
@@ -19,7 +19,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && bun scripts/stage-stack.ts",
     "prepack": "bun run build",
     "version:bump": "npm version --no-git-tag-version --no-workspaces-update --preid alpha"
   },
@@ -31,5 +31,8 @@
   "homepage": "https://github.com/anbturki/pgorchard#readme",
   "bugs": {
     "url": "https://github.com/anbturki/pgorchard/issues"
+  },
+  "bin": {
+    "pgorchard": "./dist/command.js"
   }
 }

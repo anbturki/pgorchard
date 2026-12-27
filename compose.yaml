@@ -23,7 +23,7 @@ services:
       retries: 30
 
   server:
-    image: pgorchard:local
+    image: ${SERVER_IMAGE:-pgorchard:local}
     build: .
     environment:
       DATABASES_OWNER_URL: postgres://app_owner:${APP_DB_PASSWORD}@postgres:5432/app
